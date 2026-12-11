@@ -1107,22 +1107,31 @@ def acestream_hls_start(ace_hash: str, mac_ip: str) -> tuple:
         stderr=subprocess.DEVNULL,
     )
 
-    # 4. player.html
+    # 4. player.html — usa hls.js para compatibilidad con Chromium/WebOS
     player_html = HLS_DIR / "player.html"
     player_html.write_text(
         "<!DOCTYPE html><html><head><style>"
         "* { margin:0; padding:0; box-sizing:border-box; }"
         "body { background:#000; overflow:hidden; width:100vw; height:100vh; }"
-        "video { width:100vw; height:100vh; object-fit:contain; }"
+        "video { width:100%; height:100%; object-fit:contain; }"
         "</style></head><body>"
-        '<video id="v" src="stream.m3u8" autoplay playsinline muted></video>'
+        '<video id="v" autoplay playsinline></video>'
+        '<script src="https://cdn.jsdelivr.net/npm/hls.js@latest/dist/hls.min.js"></script>'
         "<script>"
         "var v = document.getElementById('v');"
-        "v.muted = false; v.volume = 1.0; v.play().catch(function(){});"
-        "(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen||function(){}).call(document.documentElement);"
-        "v.addEventListener('loadeddata', function(){"
-        "  (v.requestFullscreen||v.webkitRequestFullscreen||function(){}).call(v); v.play();"
-        "});"
+        "var src = 'stream.m3u8';"
+        "function go() {"
+        "  v.muted = false; v.volume = 1.0;"
+        "  (document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen||function(){}).call(document.documentElement);"
+        "}"
+        "if (Hls.isSupported()) {"
+        "  var hls = new Hls({lowLatencyMode:true});"
+        "  hls.loadSource(src);"
+        "  hls.attachMedia(v);"
+        "  hls.on(Hls.Events.MANIFEST_PARSED, function(){ v.play().then(go).catch(go); });"
+        "} else if (v.canPlayType('application/vnd.apple.mpegurl')) {"
+        "  v.src = src; v.addEventListener('loadedmetadata', function(){ v.play().then(go).catch(go); });"
+        "}"
         "</script></body></html>"
     )
 
